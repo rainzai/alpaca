@@ -36,6 +36,10 @@ private:
 
     Side side_to_move = White;
 
+    // indexed by Side enum
+    bool can_castle_kingside[2] = {true, true};
+    bool can_castle_queenside[2] = {true, true};
+
     void load_textures() {
         for (int i = 0; i < 12; i++) {
             char piece = order[i];
@@ -91,6 +95,7 @@ private:
         if (dr == 2 && dc == 0 && from.row == start_row) {
             return is_path_clear(from, to) && board[to.row][to.col] == ' ';
         }
+        // diagonal only when capturing
         if (dr == 1 && dc == 1) {
             return board[to.row][to.col] != ' ';
         }
@@ -197,8 +202,19 @@ private:
         for (int r = 0; r < 8; r++)
             for (int c = 0; c < 8; c++) {
                 char p = board[r][c];
-                if (p != ' ' && get_side(p) == by && is_pseudo_legal({r, c}, sq))
+                if (p == ' ' || get_side(p) != by)
+                    continue;
+
+                if (std::tolower(p) == 'p') {
+                    // (needed for castling)
+                    // pawns attack diagonally even if the square is empty
+                    // is_pseudo_legal only allows that when capturing
+                    int dir = (by == White) ? -1 : 1;
+                    if (sq.row - r == dir && std::abs(sq.col - c) == 1)
+                        return true;
+                } else if (is_pseudo_legal({r, c}, sq)) {
                     return true;
+                }
             }
         return false;
     }
@@ -206,6 +222,51 @@ private:
     bool in_check(Side side) const {
         Side enemy = (side == White) ? Black : White;
         return is_square_attacked(find_king(side), enemy);
+    }
+
+    bool can_castle(Square from, Square to) const {
+        Side side = get_side(board[from.row][from.col]);
+        Side enemy = (side == White) ? Black : White;
+        int starting_row = (side == White) ? 7 : 0;
+
+        // king should be on starting square and stay in its starting row
+        if (from.row != starting_row || to.row != starting_row || from.col != 4)
+            return false;
+
+        // cant castle out of check
+        if (is_square_attacked({starting_row, 4}, enemy))
+            return false;
+
+        // kingside
+        // f and g should be empty and not attacked
+        if (to.col == 6)
+            return can_castle_kingside[side] && board[starting_row][5] == ' ' &&
+                   board[starting_row][6] == ' ' && !is_square_attacked({starting_row, 5}, enemy) &&
+                   !is_square_attacked({starting_row, 6}, enemy);
+        // queenside
+        // b, c, and d should be empty, c and d should not be attacked
+        if (to.col == 2)
+            return can_castle_queenside[side] && board[starting_row][1] == ' ' &&
+                   board[starting_row][2] == ' ' && board[starting_row][3] == ' ' &&
+                   !is_square_attacked({starting_row, 3}, enemy) &&
+                   !is_square_attacked({starting_row, 2}, enemy);
+
+        return false;
+    }
+
+    void update_castling_rights(Square sq) {
+        if (sq == Square{7, 4})
+            can_castle_kingside[White] = can_castle_queenside[White] = false;
+        if (sq == Square{7, 7})
+            can_castle_kingside[White] = false;
+        if (sq == Square{7, 0})
+            can_castle_queenside[White] = false;
+        if (sq == Square{0, 4})
+            can_castle_kingside[Black] = can_castle_queenside[Black] = false;
+        if (sq == Square{0, 7})
+            can_castle_kingside[Black] = false;
+        if (sq == Square{0, 0})
+            can_castle_queenside[Black] = false;
     }
 
     void draw_move_marker(int row, int col) const {
@@ -286,6 +347,15 @@ public:
         Square from = selected_square;
         Square to = sq;
 
+        // for castling: also move rook
+        char piece = board[from.row][from.col];
+        if (std::tolower(piece) == 'k' && std::abs(to.col - from.col) == 2) {
+            int rook_from = (to.col == 6) ? 7 : 0;
+            int rook_to = (to.col == 6) ? 5 : 3;
+            board[to.row][rook_to] = board[to.row][rook_from];
+            board[to.row][rook_from] = ' ';
+        }
+
         board[to.row][to.col] = board[from.row][from.col];
         board[from.row][from.col] = ' ';
 
@@ -294,12 +364,21 @@ public:
         last_move_to = to;
 
         side_to_move = (side_to_move == White) ? Black : White;
+
+        update_castling_rights(from);
+        update_castling_rights(to);
     }
 
     bool is_legal(Square from, Square to) {
-        if (!is_own_piece(from.row, from.col)) // check turn
+        // check turn
+        if (!is_own_piece(from.row, from.col))
             return false;
-        if (!is_pseudo_legal(from, to)) // piece rules only
+        // castling (handles king safety)
+        char piece = board[from.row][from.col];
+        if (std::tolower(piece) == 'k' && std::abs(to.col - from.col) == 2)
+            return can_castle(from, to);
+        // piece rules only
+        if (!is_pseudo_legal(from, to))
             return false;
 
         char moved = board[from.row][from.col];
