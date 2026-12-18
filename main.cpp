@@ -359,6 +359,11 @@ public:
         board[to.row][to.col] = board[from.row][from.col];
         board[from.row][from.col] = ' ';
 
+        // pawn promotion: always queen for now
+        // TODO: pick piece to promote to
+        if (std::tolower(piece) == 'p' && (to.row == 0 || to.row == 7))
+            board[to.row][to.col] = (piece == 'P') ? 'Q' : 'q';
+
         square_selected = false;
         last_move_from = from;
         last_move_to = to;
