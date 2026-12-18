@@ -67,12 +67,13 @@ private:
         return false;
     }
 
+    Side get_side(char piece) const {
+        return std::isupper(piece) ? White : Black;
+    }
+
     bool is_own_piece(int row, int col) const {
         char piece = board[row][col];
-        if (piece == ' ')
-            return false;
-        Side side = std::isupper(piece) ? White : Black;
-        return side == side_to_move;
+        return piece != ' ' && get_side(piece) == side_to_move;
     }
 
     bool is_legal_pawn(Square from, Square to) const {
@@ -136,6 +137,36 @@ private:
         return (dr <= 1 && dc <= 1);
     }
 
+    // piece rules only (ignores turn and king safety)
+    bool is_pseudo_legal(Square from, Square to) const {
+        char piece = board[from.row][from.col];
+        char target = board[to.row][to.col];
+
+        // empty square or move is in place
+        if (piece == ' ' || from == to)
+            return false;
+        // cant capture own piece
+        if (target != ' ' && get_side(target) == get_side(piece))
+            return false;
+
+        switch (std::tolower(piece)) {
+        case 'p':
+            return is_legal_pawn(from, to);
+        case 'n':
+            return is_legal_knight(from, to);
+        case 'b':
+            return is_legal_bishop(from, to);
+        case 'r':
+            return is_legal_rook(from, to);
+        case 'q':
+            return is_legal_queen(from, to);
+        case 'k':
+            return is_legal_king(from, to);
+        default:
+            return false;
+        }
+    }
+
     bool is_path_clear(Square from, Square to) const {
         int step_r = (to.row > from.row) - (to.row < from.row);
         int step_c = (to.col > from.col) - (to.col < from.col);
@@ -151,6 +182,30 @@ private:
             c += step_c;
         }
         return true;
+    }
+
+    Square find_king(Side side) const {
+        char king = (side == White) ? 'K' : 'k';
+        for (int r = 0; r < 8; r++)
+            for (int c = 0; c < 8; c++)
+                if (board[r][c] == king)
+                    return {r, c};
+        return {-1, -1};
+    }
+
+    bool is_square_attacked(Square sq, Side by) const {
+        for (int r = 0; r < 8; r++)
+            for (int c = 0; c < 8; c++) {
+                char p = board[r][c];
+                if (p != ' ' && get_side(p) == by && is_pseudo_legal({r, c}, sq))
+                    return true;
+            }
+        return false;
+    }
+
+    bool in_check(Side side) const {
+        Side enemy = (side == White) ? Black : White;
+        return is_square_attacked(find_king(side), enemy);
     }
 
     void draw_move_marker(int row, int col) const {
@@ -188,7 +243,7 @@ public:
         }
     }
 
-    void draw() const {
+    void draw() {
         for (int row = 0; row < 8; row++) {
             for (int col = 0; col < 8; col++) {
                 Color color = ((row + col) % 2 == 0) ? light_color : dark_color;
@@ -241,27 +296,26 @@ public:
         side_to_move = (side_to_move == White) ? Black : White;
     }
 
-    bool is_legal(Square from, Square to) const {
-        if (from == to || is_own_piece(to.row, to.col)) {
+    bool is_legal(Square from, Square to) {
+        if (!is_own_piece(from.row, from.col)) // check turn
             return false;
-        }
+        if (!is_pseudo_legal(from, to)) // piece rules only
+            return false;
 
-        switch (std::tolower(board[from.row][from.col])) {
-        case 'p':
-            return is_legal_pawn(from, to);
-        case 'n':
-            return is_legal_knight(from, to);
-        case 'b':
-            return is_legal_bishop(from, to);
-        case 'r':
-            return is_legal_rook(from, to);
-        case 'q':
-            return is_legal_queen(from, to);
-        case 'k':
-            return is_legal_king(from, to);
-        default:
-            return false;
-        }
+        char moved = board[from.row][from.col];
+        char captured = board[to.row][to.col];
+
+        // try the move
+        board[to.row][to.col] = moved;
+        board[from.row][from.col] = ' ';
+
+        bool check = in_check(get_side(moved));
+
+        // undo
+        board[from.row][from.col] = moved;
+        board[to.row][to.col] = captured;
+
+        return !check;
     }
 };
 
