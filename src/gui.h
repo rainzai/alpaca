@@ -23,9 +23,9 @@ private:
     const char* pieces = "PNBRQKpnbrqk";
     Texture2D textures[12];
 
-    Color light_color = {238, 238, 210, 255};
-    Color dark_color = {118, 150, 86, 255};
-    Color highlight_color = {255, 255, 51, 127};
+    Color light_color = {233, 215, 180, 255};
+    Color dark_color = {177, 137, 103, 255};
+    Color highlight_color = {255, 255, 96, 127};
     Color move_color = {0, 0, 0, 36};
 
     bool square_selected = false;
