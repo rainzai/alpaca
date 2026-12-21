@@ -4,18 +4,17 @@
 
 #include "position.h"
 
-constexpr int board_size = 768;
-constexpr int square_size = board_size / 8;
-
 class GUI {
 public:
     GUI();
     ~GUI();
 
-    void draw();
-    void click(Vector2 pos);
+    void run();
 
 private:
+    static constexpr int board_size = 768;
+    static constexpr int square_size = board_size / 8;
+
     Position position;
 
     // pieces[i] belongs to textures[i]
@@ -32,6 +31,9 @@ private:
     Square selected_square = {-1, -1};
     Square last_move_from = {-1, -1};
     Square last_move_to = {-1, -1};
+
+    void draw();
+    void click(Vector2 pos);
 
     void load_textures();
     bool is_highlighted(int row, int col) const;

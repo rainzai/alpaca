@@ -4,12 +4,30 @@
 #include <cstdio>
 
 GUI::GUI() {
+    SetConfigFlags(FLAG_WINDOW_HIGHDPI);
+    InitWindow(board_size, board_size, "alpaca");
+    SetTargetFPS(60);
+
     load_textures();
 }
 
 GUI::~GUI() {
     for (int i = 0; i < 12; i++) {
         UnloadTexture(textures[i]);
+    }
+
+    CloseWindow();
+}
+
+void GUI::run() {
+    while (!WindowShouldClose()) {
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+            click(GetMousePosition());
+
+        BeginDrawing();
+        ClearBackground(RAYWHITE);
+        draw();
+        EndDrawing();
     }
 }
 
